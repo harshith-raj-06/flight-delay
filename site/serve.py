@@ -10,7 +10,7 @@ SITE=Path(__file__).resolve().parent
 ROOT=SITE.parent
 sys.path.append(str(ROOT))
 from preprocessing import FEATURES
-ROUTES={'/','/protocol','/models','/features','/interpretation','/errors','/explorer','/test','/method'}
+ROUTES={'/','/protocol','/additional','/models','/features','/interpretation','/errors','/explorer','/test','/method'}
 data=pd.read_csv(ROOT/'final_csv/validation_T2h.csv',usecols=['row_id','FlightDate','LATE']+FEATURES).set_index('row_id')
 pipe=joblib.load(ROOT/'results/xgboost/model.joblib')
 
@@ -32,7 +32,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(pd.Series(result).to_json().encode(),'application/json')
         if url.path in ROUTES:
             path=SITE/'index.html'
-        elif url.path in ['/app.js','/style.css'] or url.path in ['/data/'+p.name for p in (SITE/'data').glob('*.json')]:
+        elif url.path in ['/app.js','/graded.js','/style.css'] or url.path in ['/data/'+p.name for p in (SITE/'data').glob('*.json')]:
             path=SITE/url.path[1:]
         else:
             return self.send_error(404)

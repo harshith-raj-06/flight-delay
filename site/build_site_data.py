@@ -83,3 +83,15 @@ for entry in benchmark:
             pr=points(recall[::-1],precision[::-1],'recall','precision'),
             prevalence=float(block.LATE.mean()))
 write('classification',classification_curves)
+
+# Summaries for the three graded analyses. Each chart pools within fold only.
+score_bins = pd.read_csv(ANALYSIS/'score_bins.csv')
+pooled = score_bins.groupby(['model','fold','bin'],as_index=False)[['flights','late','sum_probability']].sum()
+write('graded', {
+    'bins':pooled.to_dict('records'),
+    'brier':pd.read_csv(ANALYSIS/'brier.csv').groupby(['model','fold'],as_index=False).brier.mean().to_dict('records'),
+    'cost':rows(ANALYSIS/'efficiency.csv'),
+    'overlap':rows(ANALYSIS/'error_overlap.csv')
+})
+profiles = pd.read_csv(ANALYSIS/'error_profiles.csv',dtype={'value':str})
+write('alert_profiles',profiles.groupby(['model','fold','feature','value'],as_index=False)[['flights','late','fp','fn','tp']].mean().round(2).to_dict('records'))

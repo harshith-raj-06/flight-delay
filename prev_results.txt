@@ -1,0 +1,93 @@
+FLIGHT DELAY PREDICTION (T-2h) — SUMMARY OF RESULTS ON `prev` BRANCH (`882b1b3`)
+===============================================================================
+
+Source branch: `prev` (commit `882b1b3`, parent `eaf6a8f` + cherry-picked Person 3 outputs `6b2e4bc`)
+Task: Predict `LATE` (departure delay >= 15 min) 2 hours before scheduled departure (ATL, ORD, LAX).
+Evaluation scope: 4 expanding chronological validation folds in Sept-Nov 2025 (207,704 validation rows total),
+                    3 random seeds (11, 23, 42) per fold.
+                    NOTE: No December test set (`test_T2h.csv`, 68,146 rows) scores are in `prev`.
+
+Fold details (validation windows & base late rates):
+  Fold 1 (2025-09-01 to 2025-09-21): 48,395 val rows | val late rate = 0.171071 | train rows = 519,275 (Person 3: 467,347 fit + 51,928 early-stop)
+  Fold 2 (2025-09-22 to 2025-10-12): 50,528 val rows | val late rate = 0.179208 | train rows = 567,625 (Person 3: 509,554 fit + 56,618 early-stop)
+  Fold 3 (2025-10-13 to 2025-11-02): 49,882 val rows | val late rate = 0.207249 | train rows = 618,138 (Person 3: 554,932 fit + 61,660 early-stop)
+  Fold 4 (2025-11-03 to 2025-11-28): 58,899 val rows | val late rate = 0.196659 | train rows = 668,029 (Person 3: 599,974 fit + 66,664 early-stop)
+
+
+1. OVERALL MODEL RANKING (SORTED BY AP MEAN)
+--------------------------------------------
+Model                    Source               AP Mean   AP Std    ROC-AUC Mean  ROC-AUC Std  Features
+-----------------------  -------------------  --------  --------  ------------  -----------  ------------------------
+histgb                   benchmarks/full      0.370269  0.040657  0.695899      0.011276     35 (full T-2h)
+xgboost                  person3/outputs      0.364614  0.044377  0.691857      0.012764     35 (full T-2h, 90/10 split)
+lightgbm                 person3/outputs      0.364134  0.046481  0.691700      0.013803     35 (full T-2h, 90/10 split)
+random_forest            person2/trees        0.363777  0.043619  0.690345      0.015689     35 (full T-2h)
+catboost                 person3/outputs      0.362990  0.040941  0.693865      0.012003     35 (full T-2h, 90/10 split)
+hist_gradient_boosting   person3/outputs      0.362752  0.041929  0.691757      0.013096     35 (full T-2h, 90% rows)
+logreg                   person2/pca          0.341805  0.051021  0.677556      0.017308     35 (full T-2h)
+pca_logreg               person2/pca          0.332682  0.039331  0.674342      0.013808     35 (full T-2h, PCA 95% var)
+decision_tree            person2/trees        0.332425  0.045397  0.668508      0.014367     35 (full T-2h)
+adaboost                 person2/trees        0.321950  0.050051  0.654184      0.018807     35 (full T-2h)
+histgb (schedule-only)   benchmarks/schedule  0.282024  0.020319  0.642000      0.006703     Schedule/calendar only
+constant (baseline)      benchmarks/schedule  0.188547  0.016413  0.500000      0.000000     None (prior late rate)
+
+
+2. PER-FOLD SCORES (MEAN ACROSS SEEDS 11, 23, 42)
+-------------------------------------------------
+Model                    Fold 1 AP   Fold 2 AP   Fold 3 AP   Fold 4 AP   | Fold 1 AUC  Fold 2 AUC  Fold 3 AUC  Fold 4 AUC
+-----------------------  ----------  ----------  ----------  ----------  + ----------  ----------  ----------  ----------
+histgb (benchmarks/full) 0.352451    0.333190    0.368052    0.427381    | 0.696359    0.687198    0.688365    0.711672
+xgboost (person3)        0.346674    0.322044    0.363697    0.426039    | 0.692295    0.681282    0.684170    0.709680
+lightgbm (person3)       0.345763    0.320991    0.360319    0.429464    | 0.693175    0.680982    0.681973    0.710672
+random_forest (person2)  0.346751    0.326812    0.354758    0.426786    | 0.692538    0.678338    0.678800    0.711703
+catboost (person3)       0.347053    0.323831    0.361184    0.419892    | 0.699247    0.684472    0.683481    0.708259
+hist_gb (person3)        0.347243    0.322329    0.360426    0.421011    | 0.690779    0.682326    0.683353    0.710571
+logreg (person2)         0.336839    0.288480    0.330687    0.411213    | 0.683926    0.660878    0.666481    0.698940
+pca_logreg (person2)     0.325800    0.293250    0.324485    0.387193    | 0.677826    0.665388    0.661835    0.692320
+decision_tree (person2)  0.320768    0.285147    0.329684    0.394102    | 0.668748    0.658011    0.658531    0.688744
+adaboost (person2)       0.310057    0.279225    0.304221    0.394297    | 0.656553    0.640663    0.639628    0.679891
+histgb (schedule-only)   0.264129    0.272397    0.310733    0.280836    | 0.644021    0.647205    0.644611    0.632162
+constant (baseline)      0.171071    0.179208    0.207249    0.196659    | 0.500000    0.500000    0.500000    0.500000
+
+
+3. MODEL SETTINGS & RUN DETAILS IN `prev`
+----------------------------------------
+A. benchmarks/schedule (`train.py --stage schedule`)
+   - constant: predicts training fold late fraction
+   - histgb: max_iter=120, max_leaf_nodes=31 (~1.8-4.7s per fit)
+
+B. benchmarks/full (`train.py --stage full`)
+   - histgb: max_iter=120, max_leaf_nodes=31, all 35 features (~6.3-11.1s per fit)
+
+C. person2_result/runs/pca (`person2/person2_pipeline.py`)
+   - logreg: C=1.0 on scaled one-hot matrix (~11.6-13.7s per fit)
+   - pca_logreg: PCA retaining 95% training variance (59 components in folds 1-3, 60 in fold 4;
+     explained variance ~0.9502-0.9567) + logreg C=1.0 (~7.5-10.1s per fit)
+
+D. person2_result/runs/trees (`person2/person2_pipeline.py`)
+   - decision_tree: max_depth=12, min_samples_leaf=50, ccp_alpha=1e-5 (~12.6-16.9s per fit)
+   - random_forest: n_estimators=100, max_depth=16, min_samples_leaf=12 (~68.4-92.0s per fit)
+   - adaboost: max_depth=2 base estimator, n_estimators=60, learning_rate=0.1 (~126.9-167.8s per fit)
+
+E. person3/outputs (`person3/person3_gradient_boosting_T2h.ipynb`, total runtime: 15,752.7s / ~4h 23m)
+   - Uses newest 10% of each fold's training set as an early-stopping block (100 rounds patience).
+   - Summary mean/std is computed over the 4 fold averages (whereas benchmarks & person2 compute over 12 fold-seed rows).
+   - xgboost: n_estimators=1500 (early stopped mean iters by fold: 299.3, 332.3, 321.7, 173.3), lr=0.035, max_depth=8, min_child_weight=20
+   - lightgbm: n_estimators=1500 (early stopped mean iters by fold: 252.7, 257.0, 170.0, 110.7), lr=0.035, num_leaves=63
+   - catboost: iterations=1500 (early stopped mean iters by fold: 862.7, 680.3, 903.0, 1250.3), lr=0.035, eval_metric=PRAUC
+   - hist_gradient_boosting: fixed 350 iterations, lr=0.06, max_leaf_nodes=31 (early stopping disabled; trained on 90% fit block)
+
+
+4. COVERAGE & QUALITY TAKEAWAYS
+-------------------------------
+- Completeness: 10 of 11 model choices listed in `train.md` have full 4-fold runs in `prev`.
+  Missing from `prev`: sklearn `gradient` (GradientBoostingClassifier) has no full 4-fold run, and no December test scores exist yet.
+- Feature impact: Adding T-2h weather + 60-min airport activity features lifts HistGB from AP 0.2820 / AUC 0.6420
+  (schedule-only) to AP 0.3703 / AUC 0.6959 (+0.0882 AP, +0.0539 ROC-AUC), nearly doubling the constant baseline AP (0.1885).
+- Top tier: `histgb` (0.3703 AP), `xgboost` (0.3646 AP), `lightgbm` (0.3641 AP), `random_forest` (0.3638 AP),
+  `catboost` (0.3630 AP, 0.6939 AUC), and Person 3's `hist_gradient_boosting` (0.3628 AP) all cluster tightly around
+  0.363-0.370 AP and 0.690-0.696 ROC-AUC.
+- Lower tier: `logreg` (0.3418 AP) beats `pca_logreg` (0.3327 AP), `decision_tree` (0.3324 AP), and `adaboost` (0.3219 AP).
+- Overall quality: Solid, realistic ranking signal at T-2h (nearly 2x base rate in PR-AUC), with Fold 2 (late Sept-mid Oct)
+  being the hardest (~0.32-0.33 AP) and Fold 4 (Nov) the strongest (~0.42-0.43 AP). Remaining error reflects late-breaking
+  operational/ATC/weather disruptions within the final 2 hours before departure.
