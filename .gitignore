@@ -11,7 +11,9 @@ weather_raw/
 .DS_Store
 
 fresh_2025/
-final_csv/
+final_csv/*
+!final_csv/validation_T2h.csv
+!final_csv/test_T2h.csv
 
 runs/
 catboost_info/

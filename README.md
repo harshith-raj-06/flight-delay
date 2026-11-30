@@ -40,7 +40,9 @@ Run all commands from the repository root using **Python 3.12+**.
 
 ## 2. Running the Frontend (Dashboard & Risk Explorer)
 
-With the virtual environment activated (`.venv`) and `final_csv/validation_T2h.csv` available (generated in Section 3 if starting from a fresh clone), start the local web server from the repository root:
+`final_csv/validation_T2h.csv`, `results/xgboost/model.joblib`, and `site/data/*.json` are included in the repository, so the frontend works immediately after cloning and completing Section 1.
+
+With the virtual environment activated (`.venv`), start the local web server from the repository root:
 
 ```bash
 python site/serve.py
@@ -50,7 +52,7 @@ python site/serve.py
 
 Open **http://127.0.0.1:8766/** in your browser (if a local service is already bound to port `8766`, open the URL directly). This serves all 9 routes (`/`, `/protocol`, `/models`, `/features`, `/interpretation`, `/errors`, `/explorer`, `/test`, `/method`) and the live **Risk Explorer** backed by `results/xgboost/model.joblib`.
 
-To rebuild the frontend JSON files in `site/data/` from `results/`, `project_analysis/`, and development CSVs:
+To rebuild the frontend JSON files in `site/data/` from `results/`, `project_analysis/`, and full development CSVs (requires `final_csv/train_T2h.csv` from Section 3):
 
 ```bash
 python site/build_site_data.py
@@ -63,7 +65,7 @@ See [`site/README.md`](site/README.md) for frontend details.
 
 ## 3. Data Pipeline & Shared Preprocessing
 
-If starting from a fresh clone without `final_csv/`, download the raw 2025 BTS + IEM data and build the feature exports:
+`final_csv/validation_T2h.csv` and `final_csv/test_T2h.csv` are committed in `final_csv/`. Because `final_csv/train_T2h.csv` (118 MiB) exceeds GitHub's 100 MiB file limit, it is not committed; run the pipeline below only if you want to regenerate `train_T2h.csv` (and `*_T6h.csv`) for model retraining or full EDA/ablation rebuilds:
 
 ```bash
 python pipeline/bts.py
