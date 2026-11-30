@@ -44,7 +44,7 @@ python site/serve.py
 
 *(If you haven't activated the virtual environment, run `.venv/bin/python site/serve.py` directly.)*
 
-Open **http://127.0.0.1:8766/** in your browser (if a local service is already bound to port `8766`, open the URL directly). This serves all 9 routes (`/`, `/protocol`, `/models`, `/features`, `/interpretation`, `/errors`, `/explorer`, `/test`, `/method`) and the live **Risk Explorer** backed by `results/xgboost/model.joblib`.
+Open **http://127.0.0.1:8766/** in your browser (if a local service is already bound to port `8766`, open the URL directly). This serves all 10 routes (`/`, `/protocol`, `/additional`, `/models`, `/features`, `/interpretation`, `/errors`, `/explorer`, `/test`, `/method`) and the live **Risk Explorer** (Historical replay + Hypothetical flight) backed by `results/xgboost/model.joblib`.
 
 To rebuild the frontend JSON files in `site/data/` from `results/`, `project_analysis/`, and full development CSVs (requires `final_csv/train_T2h.csv` from Section 3):
 
