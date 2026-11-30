@@ -59,7 +59,7 @@ See [`site/README.md`](site/README.md) for frontend details.
 
 ## 3. Data Pipeline & Shared Preprocessing
 
-`final_csv/validation_T2h.csv` and `final_csv/test_T2h.csv` are committed in `final_csv/`. Because `final_csv/train_T2h.csv` (118 MiB) exceeds GitHub's 100 MiB file limit, it is not committed; run the pipeline below only if you want to regenerate `train_T2h.csv` (and `*_T6h.csv`) for model retraining or full EDA/ablation rebuilds:
+`final_csv/validation_T2h.csv` and `final_csv/test_T2h.csv` are committed in `final_csv/`. Because `final_csv/train_T2h.csv` (118 MiB) exceeds GitHub's 100 MiB file limit, it is not committed; you can download the full dataset from the [IIITB SharePoint dataset folder](https://iiitbac-my.sharepoint.com/my?id=%2Fpersonal%2Fharshith%5Fraj%5Fiiitb%5Fac%5Fin%2FDocuments%2Fdata%2Dml&ga=1) and place the files in `final_csv/`, or regenerate `train_T2h.csv` (and `*_T6h.csv`) from raw sources via:
 
 ```bash
 python pipeline/bts.py
@@ -137,6 +137,7 @@ python project_analysis/evidence_figures.py
 
 ## 7. Data Sources
 
+- **Dataset mirror (CSV exports):** [IIITB SharePoint (`data-ml`)](https://iiitbac-my.sharepoint.com/my?id=%2Fpersonal%2Fharshith%5Fraj%5Fiiitb%5Fac%5Fin%2FDocuments%2Fdata%2Dml&ga=1)
 - **Flight data:** [BTS Reporting Carrier On-Time Performance](https://www.transtats.bts.gov) (US Government Works).
 - **Weather observations:** [Iowa Environmental Mesonet (IEM) ASOS](https://mesonet.agron.iastate.edu).
 - **Airport time zones:** `airportsdata` Python package (MIT license).
