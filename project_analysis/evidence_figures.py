@@ -33,6 +33,7 @@ with PdfPages(P/'Development_evidence.pdf') as pdf:
     v=pd.read_csv(R/'final_csv/validation_T2h.csv',usecols=list(d))
     heat=pd.concat([d,v]).pivot_table(index='Origin',columns='dep_hour',values='LATE',aggfunc='mean')
     ax=f.add_subplot(grid[0,0]);im=ax.imshow(heat,aspect='auto',cmap='YlGnBu');ax.set(yticks=range(3),yticklabels=heat.index,xlabel='Scheduled local hour',title='Late rate by origin and hour');f.colorbar(im,ax=ax)
+    ax.set_xticks(range(len(heat.columns)), [str(int(hour)) for hour in heat.columns], fontsize=7)
     for pos,k,title in [(grid[0,1],'month','Local flight month'),(grid[1,0],'Thunderstorm','Thunderstorm reporting'),(grid[1,1],'Prior-hour late fraction','Previous departures delayed')]:
         g=pd.DataFrame(eda[k]);ax=f.add_subplot(pos);labels=g.iloc[:,0].astype(str).str.replace('Absent in known codes','Absent').str.replace('Reported','Present')
         ax.bar(labels,g.late_rate,color='#24737a');ax.set(ylabel='Late fraction',title=title);ax.tick_params(axis='x',labelsize=8)
@@ -88,15 +89,18 @@ with PdfPages(P/'Development_evidence.pdf') as pdf:
     over=pd.read_csv(P/'error_overlap.csv').groupby('fold').mean()
     end(pdf,f,'At fixed review capacity, many late flights are missed even by all eleven models together (fold 3: %.0f; fold 4: %.0f, seed means). At least one of XGBoost, LightGBM or CatBoost caught %.0f and %.0f delays respectively that both logistic regression and the decision tree missed. Overlap uses a common label-blind random tie order. The earlier hour chart gives proportional credit at ties.'%(over.missed_all[3],over.missed_all[4],over.boosters_only[3],over.boosters_only[4]))
     f=page('B   Probability calibration across seeds','Validation reliability and Brier loss • predictions from three seeds receive equal weight within each fold')
-    axes=f.subplots(1,3);f.subplots_adjust(left=.08,right=.97,top=.77,bottom=.25,wspace=.55)
+    axes=f.subplots(1,3);f.subplots_adjust(left=.08,right=.97,top=.77,bottom=.35,wspace=.55)
     br=pd.read_csv(P/'brier.csv')
     for i,fold in enumerate([3,4]):
         ax=axes[i];ax.plot([0,1],[0,1],'--',color='grey',lw=1)
         for model in names:
             z=bins[(bins.fold==fold)&(bins.model==model)].groupby('bin')[['flights','late','sum_probability']].sum()
             z=z[z.flights>=300]
-            ax.plot(z.sum_probability/z.flights,z.late/z.flights,'.-',color=colors[model],lw=1)
+            ax.plot(z.sum_probability/z.flights,z.late/z.flights,'.-',color=colors[model],lw=1,label=names[model])
         ax.set(title=f'Fold {fold}',xlim=(0,1),ylim=(0,1),xlabel='Mean predicted risk',ylabel='Observed late rate')
+    handles, labels = axes[0].get_legend_handles_labels()
+    f.legend(handles, labels, loc='upper center', bbox_to_anchor=(.50,.27),
+             ncol=4, frameon=False, fontsize=9, title='Calibration curves by model')
     order=br.groupby('model').brier.mean().sort_values().index
     for i,fold in enumerate([3,4]):
         v=br[br.fold==fold].groupby('model').brier.mean().reindex(order)

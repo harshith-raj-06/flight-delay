@@ -4,8 +4,6 @@ __pycache__/
 *.parquet
 !results/**/*.csv
 !results/**/*.parquet
-!person3/outputs/*.csv
-!person3/outputs/*.parquet
 *_log.txt
 weather_raw/
 .DS_Store
