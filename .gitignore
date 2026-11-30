@@ -15,3 +15,10 @@ final_csv/*
 
 runs/
 catboost_info/
+
+# Local report assembly and intermediate PDFs
+/project_analysis/compact_report.py
+/project_analysis/assemble_report.py
+/project_analysis/report.py
+/project_analysis/Development_evidence.pdf
+/project_analysis/Analysis_and_benchmark.pdf

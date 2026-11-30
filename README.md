@@ -2,7 +2,7 @@
 
 Predict whether a scheduled flight at **ATL**, **ORD**, or **LAX** departs at least 15 minutes late (`LATE = DepDel15`) using only features available two hours before scheduled departure (`T−2h`), built from 2025 BTS on-time performance and IEM ASOS airport weather.
 
-For full methodology, experimental results, and analysis, see [`project_analysis/Flight_Delay_Concise_Report.pdf`](project_analysis/Flight_Delay_Concise_Report.pdf) and [`project_analysis/Development_evidence.pdf`](project_analysis/Development_evidence.pdf).
+For full methodology, experimental results, and analysis, see [`project_analysis/Flight_Delay_Concise_Report.pdf`](project_analysis/Flight_Delay_Concise_Report.pdf).
 
 ---
 
@@ -114,16 +114,13 @@ python models/train_xgboost.py --out results/xgboost
 
 ## 5. Analysis, Final Scoring & Reports
 
-Scripts in `project_analysis/` compute cross-model metrics, efficiency benchmarks, error profiles, and PDF reports from `results/`:
+Scripts in `project_analysis/` compute cross-model metrics, efficiency benchmarks, error profiles, and analysis figures from `results/`:
 
 ```bash
 python project_analysis/analyze.py
 python project_analysis/development_evidence.py
 python project_analysis/efficiency.py --legacy-python /path/to/sklearn-1.6.1/bin/python
 python project_analysis/evidence_figures.py
-python project_analysis/report.py
-python project_analysis/assemble_report.py
-python project_analysis/compact_report.py
 ```
 
 - `--legacy-python` is only needed for `efficiency.py` and `final_score.py` when loading the four pipelines saved under `scikit-learn==1.6.1` (`decision_tree`, `random_forest`, `logistic_regression`, `pca_logistic_regression`); the remaining seven pipelines run under `scikit-learn==1.9.1`.
