@@ -24,12 +24,6 @@ Run all commands from the repository root using **Python 3.12+**.
    python -m pip install -r requirements.txt
    ```
 
-   To run the live Risk Explorer in `site/serve.py` (which loads `results/xgboost/model.joblib`), also install `xgboost`:
-
-   ```bash
-   python -m pip install xgboost
-   ```
-
    *(Optional)* To retrain all boosting models or regenerate the PDF reports, also install:
 
    ```bash
