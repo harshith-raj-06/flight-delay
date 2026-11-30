@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
 import sys,json
+import airportsdata
 import joblib
 import pandas as pd
 
@@ -11,8 +12,43 @@ ROOT=SITE.parent
 sys.path.append(str(ROOT))
 from preprocessing import FEATURES
 ROUTES={'/','/protocol','/additional','/models','/features','/interpretation','/errors','/explorer','/test','/method'}
-data=pd.read_csv(ROOT/'final_csv/validation_T2h.csv',usecols=['row_id','FlightDate','LATE']+FEATURES).set_index('row_id')
+data=pd.read_csv(ROOT/'final_csv/validation_T2h.csv',usecols=['row_id','FlightDate','scheduled_dep_utc','LATE']+FEATURES).set_index('row_id')
 pipe=joblib.load(ROOT/'results/xgboost/model.joblib')
+
+
+airports = airportsdata.load("IATA")
+data["scheduled_dep_utc"] = pd.to_datetime(data["scheduled_dep_utc"], utc=True)
+
+
+def scenario_options(airport, date):
+    day = data.loc[(data.Origin == airport) & (data.FlightDate == date)]
+    slots = day.drop_duplicates("scheduled_dep_utc").sort_values("scheduled_dep_utc")
+    schedules = day.dropna(subset=["Distance", "CRSElapsedTime"]).sort_values(
+        ["Dest", "Reporting_Airline", "scheduled_dep_utc"]
+    ).drop_duplicates(["Dest", "Reporting_Airline"])
+    return {
+        "slots": [{"id": int(i), "label": t.tz_convert(airports[airport]["tz"]).strftime("%H:%M %Z")}
+                  for i, t in slots.scheduled_dep_utc.items()],
+        "routes": [{"id": int(i), "dest": r.Dest, "carrier": r.Reporting_Airline,
+                    "minutes": int(r.CRSElapsedTime)} for i, r in schedules.iterrows()
+                   if r.Dest in airports and r.CRSElapsedTime > 0],
+    }
+
+
+def score_scenario(slot_id, route_id, minutes):
+    slot, route = data.loc[slot_id], data.loc[route_id]
+    if slot.Origin != route.Origin or slot.FlightDate != route.FlightDate:
+        raise ValueError("Choose a schedule from the same origin and date.")
+    if not 1 <= minutes <= 1440:
+        raise ValueError("Scheduled duration must be between 1 and 1440 minutes.")
+    inputs = data.loc[[slot_id], FEATURES].copy()
+    for column in ("Dest", "Reporting_Airline", "Distance"):
+        inputs[column] = route[column]
+    arrival = (slot.scheduled_dep_utc + pd.Timedelta(minutes=minutes)).tz_convert(airports[route.Dest]["tz"])
+    inputs["arr_hour"] = arrival.hour
+    inputs["CRSElapsedTime"] = minutes
+    return {"p": float(pipe.predict_proba(inputs)[0, 1]), "arrival": arrival.strftime("%b %d, %H:%M %Z"),
+            "distance": int(route.Distance), "route": f"{slot.Origin} → {route.Dest}", "carrier": route.Reporting_Airline}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -23,6 +59,15 @@ class Handler(BaseHTTPRequestHandler):
             group=data[(data.Origin==q.get('airport','ATL'))&(data.FlightDate==q.get('date','2025-10-13'))]
             result=[{'id':int(i),'label':f'{r.dep_hour:02d}h · {r.Reporting_Airline} → {r.Dest} · #{i}'} for i,r in group.iterrows()]
             return self.send(json.dumps(result).encode(),'application/json')
+        if url.path == '/api/scenario-options':
+            result = scenario_options(q.get('airport'), q.get('date'))
+            return self.send(json.dumps(result).encode(), 'application/json')
+        if url.path == '/api/scenario':
+            try:
+                result = score_scenario(int(q['slot']), int(q['route']), int(q['minutes']))
+            except (KeyError, ValueError):
+                return self.send_error(400, 'Invalid scenario inputs')
+            return self.send(json.dumps(result).encode(), 'application/json')
         if url.path=='/api/predict':
             try:
                 i=int(q.get('id','')); row=data.loc[[i]]; r=row.iloc[0]

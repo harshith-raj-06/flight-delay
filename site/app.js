@@ -114,10 +114,40 @@ if(path==='/additional'){await gradedAnalysis();}else if(path==='/'){
  const rows=test.sort((a,b)=>b.average_precision-a.average_precision).map(r=>({model:r.model,development_ap:dec(summary.find(s=>s.model===r.model).ap),test_ap:dec(r.average_precision),test_auc:dec(r.roc_auc),test_lift:(r.average_precision/r.late_rate).toFixed(2)}));
  show('<div class="hero"><small>Final holdout · 1 December through 31 December</small><b>'+Number(test[0].flights).toLocaleString()+'</b> flights · '+pct(test[0].late_rate)+' left late</div>'+section('One evaluation of eleven frozen pipelines',table(rows,'December scores')));
 }else if(path==='/explorer'){
- show('<p>Select an airport and date to find a scheduled departure. The XGBoost pipeline was refit on all development flights. These examples are in-sample.</p><form id="filters"><label>Origin <select id="airport">'+options(['ATL','ORD','LAX'])+'</select></label><label>Local flight date <input id="date" type="date" min="2025-09-01" max="2025-11-28" value="2025-10-13" required></label><button>Find flights</button></form><div id="choose"></div><div id="risk"></div><section><h2>How this flight is scored</h2><p>The selected record supplies the 35 inputs available two hours before its scheduled departure: timetable, route and carrier, recent origin weather, and airport activity. The fitted pipeline applies its saved category encoding and XGBoost estimates the probability of leaving the gate at least 15 minutes late. A score of 30% means an estimated three-in-ten chance. The observed outcome is available separately after scoring.</p></section>');
- let revision=0;async function flights(){const version=++revision;$('#choose').textContent='Loading flights…';$('#risk').textContent='';try{const list=await get('/api/flights?airport='+$('#airport').value+'&date='+$('#date').value);if(version!==revision)return;if(!list.length){$('#choose').textContent='No development flights match this date and airport.';return}
+ show('<p>Replay a recorded departure or try a different schedule under historical airport conditions. The model was fitted on these development dates.</p><form id="filters"><label>Mode <select id="mode"><option value="replay">Historical replay</option><option value="scenario">Hypothetical flight</option></select></label><label>Origin <select id="airport">'+options(['ATL','ORD','LAX'])+'</select></label><label>Local flight date <input id="date" type="date" min="2025-09-01" max="2025-11-28" value="2025-10-13" required></label></form><div id="choose"></div><div id="risk"></div><section><h2>How this flight is scored</h2><p>The selected record supplies the 35 inputs available two hours before its scheduled departure: timetable, route and carrier, recent origin weather, and airport activity. The fitted pipeline applies its saved category encoding and XGBoost estimates the probability of leaving the gate at least 15 minutes late. A score of 30% means an estimated three-in-ten chance. Historical replay also lets you reveal the observed outcome.</p></section>');
+ let revision=0;async function flights(){const version=++revision;$('#choose').textContent='Loading flights…';$('#risk').textContent='';try{
+ if ($('#mode').value === 'scenario') {
+   const params = new URLSearchParams({airport: $('#airport').value, date: $('#date').value});
+   const {slots, routes} = await get('/api/scenario-options?' + params);
+   if (version !== revision) return;
+   if (!slots.length || !routes.length) {
+     $('#choose').textContent = 'No historical schedules are available for this selection.';
+     return;
+   }
+   $('#choose').innerHTML = '<p>Choose a departure slot to reuse its weather and airport activity from two hours earlier. Pick a carrier and destination, then adjust the scheduled duration.</p><form id="scenarioForm"><label>Local departure <select id="slot"></select></label><label>Destination and carrier <select id="route"></select></label><label>Scheduled minutes <input type="number" id="minutes" min="1" max="1440" required></label><button>Score scenario</button></form>';
+   slots.forEach(s => $('#slot').add(new Option(s.label, s.id)));
+   routes.forEach(r => $('#route').add(new Option(r.dest + ' · ' + r.carrier, r.id)));
+   const duration = () => { $('#minutes').value = routes[$('#route').selectedIndex].minutes; };
+   duration();
+   $('#route').onchange = duration;
+   let attempt = 0;
+   $('#scenarioForm').oninput = () => { attempt++; $('#risk').textContent = ''; };
+   $('#scenarioForm').onsubmit = async e => {
+     e.preventDefault();
+     const request = ++attempt;
+     const query = new URLSearchParams({slot: $('#slot').value, route: $('#route').value, minutes: $('#minutes').value});
+     $('#risk').textContent = 'Scoring scenario…';
+     try {
+       const r = await get('/api/scenario?' + query);
+       if (version !== revision || request !== attempt) return;
+       $('#risk').innerHTML = '<div class="hero"><small>Hypothetical flight · '+esc(r.carrier)+' · '+esc(r.route)+'</small><b>'+pct(r.p)+'</b> estimated chance of leaving the gate at least 15 minutes late</div><p>Scheduled arrival at destination: '+esc(r.arrival)+'. Route distance: '+esc(r.distance)+' miles.</p>';
+     } catch (err) { if (version === revision && request === attempt) $('#risk').textContent = err.message; }
+   };
+   return;
+ }
+ const list=await get('/api/flights?airport='+$('#airport').value+'&date='+$('#date').value);if(version!==revision)return;if(!list.length){$('#choose').textContent='No development flights match this date and airport.';return}
  $('#choose').innerHTML='<label>Flight <select id="flight">'+list.map(r=>'<option value="'+r.id+'">'+esc(r.label)+'</option>').join('')+'</select></label><button id="predict">Predict risk</button>';$('#flight').onchange=()=>{$('#risk').textContent=''};$('#predict').onclick=async()=>{const id=$('#flight').value;$('#risk').textContent='Scoring flight…';try{const r=await get('/api/predict?id='+id);if(version!==revision||id!==$('#flight').value)return;const date=new Date(r.date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});$('#risk').innerHTML='<div class="hero"><small>'+esc(r.route)+' · '+date+' · record ID '+r.id+'</small><b>'+pct(r.p)+'</b> estimated probability of a departure delay of 15 minutes or more</div><p>September–November validation-export late rate for this airport and hour: '+pct(r.context)+'. Weather report age: '+(r.age===null?'no matched report':r.age+' min')+'. Prior mean delay: '+(r.history===null?'no eligible or unmasked history':r.history.toFixed(1)+' min')+'.</p><details><summary>Reveal observed outcome</summary><p>'+(r.actual?'Delayed at least 15 minutes':'Departed within the 15-minute threshold')+'</p></details>'}catch(err){$('#risk').textContent=err.message}};
- }catch(err){$('#choose').textContent=err.message}}$('#filters').onsubmit=e=>{e.preventDefault();flights()};await flights();
+ }catch(err){if(version===revision)$('#choose').textContent=err.message}}$('#filters').onchange=flights;$('#filters').onsubmit=e=>{e.preventDefault();flights()};await flights();
 }else{
  show(section('Predicting at T−2h','<p>Each row describes an operated flight at Atlanta, Chicago O’Hare or Los Angeles. BTS schedules define the checkpoint. IEM weather is joined backwards by airport and UTC time. A 15-minute departure delay defines the positive class.</p>')+section('Checks and limitations','<p>The build includes a 300-row development check per horizon against direct airport-history recomputation. Archived weather observation time proxies for availability. Schedules are assumed known at T. Prior December departures may enter later history once observed.</p><p>One year, three hubs and two reporting folds limit generalisation. Earlier prototypes examined September–November. December’s higher late rate affects average precision.</p>')+section('Evidence','<div class="links"><a href="/protocol">Browse the input audit →</a><a href="/test">Read the frozen holdout results →</a><a href="https://github.com/harshith-raj-06/flight-delay-dataset">Project repository →</a></div>'));
 }}
